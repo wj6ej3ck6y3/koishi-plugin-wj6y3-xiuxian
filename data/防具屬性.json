@@ -2,6 +2,7 @@
   "6001": {
     "name": "修士道袍",
     "weight": 100,
+    "quality": 1,
     "modifiers": [
       {
         "stat": "def",
@@ -13,6 +14,7 @@
   "6011": {
     "name": "化尘道袍",
     "weight": 80,
+    "quality": 4,
     "modifiers": [
       {
         "stat": "def",
@@ -24,6 +26,7 @@
   "6021": {
     "name": "阴磷甲",
     "weight": 80,
+    "quality": 4,
     "modifiers": [
       {
         "stat": "def",
@@ -35,6 +38,7 @@
   "6031": {
     "name": "御灵盾",
     "weight": 70,
+    "quality": 6,
     "modifiers": [
       {
         "stat": "def",
@@ -46,6 +50,7 @@
   "6041": {
     "name": "凤血魔袍",
     "weight": 60,
+    "quality": 7,
     "modifiers": [
       {
         "stat": "def",
@@ -57,6 +62,7 @@
   "6051": {
     "name": "避水法袍",
     "weight": 50,
+    "quality": 9,
     "modifiers": [
       {
         "stat": "def",
@@ -68,6 +74,7 @@
   "6061": {
     "name": "青溪法袍",
     "weight": 40,
+    "quality": 10,
     "modifiers": [
       {
         "stat": "def",
@@ -79,6 +86,7 @@
   "6071": {
     "name": "驱厄灵袍",
     "weight": 30,
+    "quality": 12,
     "modifiers": [
       {
         "stat": "def",
@@ -90,6 +98,7 @@
   "6081": {
     "name": "三阳道袍",
     "weight": 25,
+    "quality": 13,
     "modifiers": [
       {
         "stat": "def",
@@ -101,6 +110,7 @@
   "6091": {
     "name": "皇鳞甲",
     "weight": 15,
+    "quality": 16,
     "modifiers": [
       {
         "stat": "def",

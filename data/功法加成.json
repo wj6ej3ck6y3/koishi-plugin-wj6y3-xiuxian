@@ -2,6 +2,7 @@
   "9001": {
     "name": "吐纳功法",
     "weight": 100,
+    "quality": 1,
     "modifiers": [
       {
         "stat": "hp",
@@ -25,6 +26,7 @@
   "9002": {
     "name": "冰心诀",
     "weight": 100,
+    "quality": 1,
     "modifiers": [
       {
         "stat": "hp",
@@ -44,6 +46,7 @@
   "9003": {
     "name": "飞云劲",
     "weight": 100,
+    "quality": 1,
     "modifiers": [
       {
         "stat": "hp",
@@ -63,6 +66,7 @@
   "9004": {
     "name": "沛然决",
     "weight": 100,
+    "quality": 1,
     "modifiers": [
       {
         "stat": "hp",
@@ -82,6 +86,7 @@
   "9005": {
     "name": "练体术",
     "weight": 100,
+    "quality": 1,
     "modifiers": [
       {
         "stat": "hp",
@@ -105,6 +110,7 @@
   "9011": {
     "name": "禾山经",
     "weight": 90,
+    "quality": 3,
     "modifiers": [
       {
         "stat": "hp",
@@ -128,6 +134,7 @@
   "9012": {
     "name": "浪击决",
     "weight": 90,
+    "quality": 3,
     "modifiers": [
       {
         "stat": "hp",
@@ -147,6 +154,7 @@
   "9013": {
     "name": "地元炼体功",
     "weight": 90,
+    "quality": 3,
     "modifiers": [
       {
         "stat": "hp",
@@ -166,6 +174,7 @@
   "9014": {
     "name": "上青诀",
     "weight": 90,
+    "quality": 3,
     "modifiers": [
       {
         "stat": "hp",
@@ -185,6 +194,7 @@
   "9099": {
     "name": "弄焰诀",
     "weight": 90,
+    "quality": 3,
     "modifiers": [
       {
         "stat": "hp",
@@ -208,6 +218,7 @@
   "9100": {
     "name": "化焰诀",
     "weight": 90,
+    "quality": 3,
     "modifiers": [
       {
         "stat": "hp",
@@ -231,6 +242,7 @@
   "9101": {
     "name": "长生诀",
     "weight": 80,
+    "quality": 4,
     "modifiers": [
       {
         "stat": "hp",
@@ -254,6 +266,7 @@
   "9102": {
     "name": "烈焰诀",
     "weight": 80,
+    "quality": 4,
     "modifiers": [
       {
         "stat": "mp",
@@ -273,6 +286,7 @@
   "9103": {
     "name": "幽魂录",
     "weight": 80,
+    "quality": 4,
     "modifiers": [
       {
         "stat": "hp",
@@ -292,6 +306,7 @@
   "9104": {
     "name": "魑魅鬼卷",
     "weight": 80,
+    "quality": 4,
     "modifiers": [
       {
         "stat": "hp",
@@ -315,6 +330,7 @@
   "9200": {
     "name": "夺灵诀",
     "weight": 80,
+    "quality": 4,
     "modifiers": [
       {
         "stat": "hp",
@@ -338,6 +354,7 @@
   "9201": {
     "name": "万木诀",
     "weight": 70,
+    "quality": 6,
     "modifiers": [
       {
         "stat": "hp",
@@ -361,6 +378,7 @@
   "9202": {
     "name": "真阳功",
     "weight": 70,
+    "quality": 6,
     "modifiers": [
       {
         "stat": "hp",
@@ -384,6 +402,7 @@
   "9203": {
     "name": "龟息术",
     "weight": 70,
+    "quality": 6,
     "modifiers": [
       {
         "stat": "hp",
@@ -403,6 +422,7 @@
   "9204": {
     "name": "天晶诀",
     "weight": 70,
+    "quality": 6,
     "modifiers": [
       {
         "stat": "hp",
@@ -422,6 +442,7 @@
   "9300": {
     "name": "五府锻元诀",
     "weight": 70,
+    "quality": 6,
     "modifiers": [
       {
         "stat": "hp",
@@ -445,6 +466,7 @@
   "9301": {
     "name": "水灵妙法",
     "weight": 60,
+    "quality": 7,
     "modifiers": [
       {
         "stat": "hp",
@@ -468,6 +490,7 @@
   "9302": {
     "name": "五藏炼尘功",
     "weight": 60,
+    "quality": 7,
     "modifiers": [
       {
         "stat": "hp",
@@ -491,6 +514,7 @@
   "9303": {
     "name": "游神御水诀",
     "weight": 60,
+    "quality": 7,
     "modifiers": [
       {
         "stat": "hp",
@@ -510,6 +534,7 @@
   "9304": {
     "name": "聚尘诀",
     "weight": 60,
+    "quality": 7,
     "modifiers": [
       {
         "stat": "hp",
@@ -529,6 +554,7 @@
   "9400": {
     "name": "流光真诀",
     "weight": 60,
+    "quality": 7,
     "modifiers": [
       {
         "stat": "hp",
@@ -552,6 +578,7 @@
   "9401": {
     "name": "混元引气诀",
     "weight": 50,
+    "quality": 9,
     "modifiers": [
       {
         "stat": "hp",
@@ -575,6 +602,7 @@
   "9402": {
     "name": "焚心诀",
     "weight": 50,
+    "quality": 9,
     "modifiers": [
       {
         "stat": "hp",
@@ -598,6 +626,7 @@
   "9403": {
     "name": "怒涛诀",
     "weight": 50,
+    "quality": 9,
     "modifiers": [
       {
         "stat": "hp",
@@ -621,6 +650,7 @@
   "9404": {
     "name": "三才化甲诀",
     "weight": 50,
+    "quality": 9,
     "modifiers": [
       {
         "stat": "hp",
@@ -644,6 +674,7 @@
   "9500": {
     "name": "混元尘引录",
     "weight": 50,
+    "quality": 9,
     "modifiers": [
       {
         "stat": "hp",
@@ -667,6 +698,7 @@
   "9501": {
     "name": "紫阳混元劲",
     "weight": 40,
+    "quality": 10,
     "modifiers": [
       {
         "stat": "hp",
@@ -690,6 +722,7 @@
   "9502": {
     "name": "浑天术",
     "weight": 40,
+    "quality": 10,
     "modifiers": [
       {
         "stat": "hp",
@@ -713,6 +746,7 @@
   "9503": {
     "name": "七杀剑诀",
     "weight": 40,
+    "quality": 10,
     "modifiers": [
       {
         "stat": "hp",
@@ -736,6 +770,7 @@
   "9504": {
     "name": "重水普渡诀",
     "weight": 40,
+    "quality": 10,
     "modifiers": [
       {
         "stat": "hp",
@@ -759,6 +794,7 @@
   "9600": {
     "name": "九龙引雷诀",
     "weight": 40,
+    "quality": 10,
     "modifiers": [
       {
         "stat": "hp",
@@ -782,6 +818,7 @@
   "9601": {
     "name": "大罗千幻诀",
     "weight": 30,
+    "quality": 12,
     "modifiers": [
       {
         "stat": "hp",
@@ -805,6 +842,7 @@
   "9602": {
     "name": "神威录",
     "weight": 30,
+    "quality": 12,
     "modifiers": [
       {
         "stat": "hp",
@@ -828,6 +866,7 @@
   "9603": {
     "name": "幻影神行诀",
     "weight": 30,
+    "quality": 12,
     "modifiers": [
       {
         "stat": "hp",
@@ -851,6 +890,7 @@
   "9604": {
     "name": "天星润水诀",
     "weight": 30,
+    "quality": 12,
     "modifiers": [
       {
         "stat": "hp",
@@ -874,6 +914,7 @@
   "9700": {
     "name": "太乙玄功",
     "weight": 30,
+    "quality": 12,
     "modifiers": [
       {
         "stat": "hp",
@@ -897,6 +938,7 @@
   "9701": {
     "name": "朝元御金诀",
     "weight": 25,
+    "quality": 13,
     "modifiers": [
       {
         "stat": "hp",
@@ -920,6 +962,7 @@
   "9702": {
     "name": "太上化龙诀",
     "weight": 25,
+    "quality": 13,
     "modifiers": [
       {
         "stat": "hp",
@@ -943,6 +986,7 @@
   "9703": {
     "name": "玄阳哺焰诀",
     "weight": 25,
+    "quality": 13,
     "modifiers": [
       {
         "stat": "hp",
@@ -966,6 +1010,7 @@
   "9704": {
     "name": "太阴六虚功",
     "weight": 25,
+    "quality": 13,
     "modifiers": [
       {
         "stat": "hp",
@@ -989,6 +1034,7 @@
   "9800": {
     "name": "三阳玄火变",
     "weight": 25,
+    "quality": 13,
     "modifiers": [
       {
         "stat": "hp",
@@ -1012,6 +1058,7 @@
   "9801": {
     "name": "玄武吐纳术",
     "weight": 20,
+    "quality": 15,
     "modifiers": [
       {
         "stat": "hp",
@@ -1035,6 +1082,7 @@
   "9802": {
     "name": "太上化龙真诀",
     "weight": 20,
+    "quality": 15,
     "modifiers": [
       {
         "stat": "hp",
@@ -1058,6 +1106,7 @@
   "9803": {
     "name": "煮海诀",
     "weight": 20,
+    "quality": 15,
     "modifiers": [
       {
         "stat": "hp",
@@ -1081,6 +1130,7 @@
   "9804": {
     "name": "万尘归灵诀",
     "weight": 20,
+    "quality": 15,
     "modifiers": [
       {
         "stat": "hp",
@@ -1104,6 +1154,7 @@
   "9900": {
     "name": "玄清天衍录",
     "weight": 20,
+    "quality": 15,
     "modifiers": [
       {
         "stat": "hp",
@@ -1127,6 +1178,7 @@
   "9901": {
     "name": "万象诀",
     "weight": 20,
+    "quality": 15,
     "modifiers": [
       {
         "stat": "hp",
@@ -1150,6 +1202,7 @@
   "9910": {
     "name": "元磁神光",
     "weight": 15,
+    "quality": 16,
     "modifiers": [
       {
         "stat": "hp",
@@ -1173,6 +1226,7 @@
   "9911": {
     "name": "天罗真功",
     "weight": 15,
+    "quality": 16,
     "modifiers": [
       {
         "stat": "hp",
@@ -1196,6 +1250,7 @@
   "9912": {
     "name": "托天魔功",
     "weight": 15,
+    "quality": 16,
     "modifiers": [
       {
         "stat": "hp",

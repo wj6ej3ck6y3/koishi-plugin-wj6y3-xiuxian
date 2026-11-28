@@ -226,7 +226,7 @@ export function registerBankCommands(ctx: Context) {
       ].join('\n')
     })
 
-  ctx.command('灵庄信息', '查询存款信息').alias('查看灵庄').alias('灵庄')
+  ctx.command('灵庄信息', '查询存款信息').alias('灵庄').alias('我的灵庄')
     .action(async ({ session }) => {
       const p = await requirePlayer(ctx, session)
       const bank = await load(ctx, p.uid)

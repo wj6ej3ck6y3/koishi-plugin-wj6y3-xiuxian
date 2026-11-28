@@ -1,4 +1,4 @@
-import { Context } from 'koishi'
+import { $, Context } from 'koishi'
 import { Config } from '../config'
 import { getLevel, rollRoot, rollRootExcluding } from '../data'
 import { TABLE, Player } from '../models'
@@ -122,9 +122,14 @@ export function registerLongtermCommands(ctx: Context, config: Config) {
       const p = await requirePlayer(ctx, session)
       if (p.atkPractice >= 9) return '攻击修炼已达 9 重'
       const cost = 1_000_000 * Math.pow(2, p.atkPractice)
-      if (!(await costStone(ctx, p.uid, cost))) return `需 ${formatCompact(cost)} 灵石`
-      await ctx.database.set(TABLE.player, { uid: p.uid }, { atkPractice: p.atkPractice + 1 })
-      await recomputeAndSaveStats(ctx, p)
+      // 先按旧重数条件占用升级名额，再扣灵石；扣款失败则回滚
+      const claim = await ctx.database.set(TABLE.player, { uid: p.uid, atkPractice: p.atkPractice }, { atkPractice: p.atkPractice + 1 })
+      if (getAffectedRows(claim) === 0) return '攻击修炼状态已变化，请重试'
+      if (!(await costStone(ctx, p.uid, cost))) {
+        await ctx.database.set(TABLE.player, { uid: p.uid, atkPractice: p.atkPractice + 1 }, { atkPractice: p.atkPractice })
+        return `需 ${formatCompact(cost)} 灵石`
+      }
+      await recomputeAndSaveStats(ctx, { ...p, atkPractice: p.atkPractice + 1 })
       return `🗿 攻击修炼提升至 ${p.atkPractice + 1} 重（+${(p.atkPractice + 1) * 4}% 攻击）`
     })
 
@@ -162,11 +167,10 @@ export function registerLongtermCommands(ctx: Context, config: Config) {
 
       const gainRate = Math.random() < 0.3 ? 1 + Math.floor(Math.random() * 5) : 0
 
-      p.levelUpRate = (p.levelUpRate || 0) + gainRate
       await addPlayerExp(ctx, p.uid, gainExp)
-      await ctx.database.set(TABLE.player, { uid: p.uid }, {
-        levelUpRate: p.levelUpRate,
-      })
+      if (gainRate > 0) {
+        await ctx.database.set(TABLE.player, { uid: p.uid }, row => ({ levelUpRate: $.add(row.levelUpRate, gainRate) }))
+      }
 
       return `✨ 顿悟！修为 +${formatCompact(gainExp)}${qiExpNote(qi.mul)}${gainRate ? `，突破率 +${gainRate}%` : ''}`
     })
@@ -230,12 +234,7 @@ export function registerLongtermCommands(ctx: Context, config: Config) {
       const baseExp = (p.exp + target.exp) / 200
       const gain = Math.floor(baseExp * (0.75 + Math.random() * 0.5))
 
-      let rateMsg = ''
-      if (Math.random() < 0.1) {
-        p.levelUpRate = (p.levelUpRate || 0) + 2
-        target.levelUpRate = (target.levelUpRate || 0) + 2
-        rateMsg = '，双方突破率 +2%'
-      }
+      const rateHit = Math.random() < 0.1
       // 基础修为算完后，双方各自按自己的聚灵旗倍率套用
       const mine = await applyQiExp(ctx, p.uid, gain)
       const theirs = await applyQiExp(ctx, target.uid, gain)
@@ -243,15 +242,17 @@ export function registerLongtermCommands(ctx: Context, config: Config) {
       await addPlayerExp(ctx, target.uid, theirs.gain)
       await ctx.database.set(TABLE.player, { uid: p.uid }, {
         dualCultivation: cnt + 1, dualCultivationTime: new Date(),
-        levelUpRate: p.levelUpRate,
       })
-      await ctx.database.set(TABLE.player, { uid: target.uid }, {
-        levelUpRate: target.levelUpRate,
-      })
-      const expMsg = mine.gain === theirs.gain && mine.mul === theirs.mul
-        ? `双方修为 +${formatCompact(mine.gain)}${qiExpNote(mine.mul)}`
-        : `你修为 +${formatCompact(mine.gain)}${qiExpNote(mine.mul)}，对方修为 +${formatCompact(theirs.gain)}${qiExpNote(theirs.mul)}`
-      return `与 ${target.userName} 双修，${expMsg}${rateMsg}`
+      if (rateHit) {
+        await ctx.database.set(TABLE.player, { uid: p.uid }, row => ({ levelUpRate: $.add(row.levelUpRate, 2) }))
+        await ctx.database.set(TABLE.player, { uid: target.uid }, row => ({ levelUpRate: $.add(row.levelUpRate, 2) }))
+      }
+      return [
+        `与 ${target.userName} 双修成功`,
+        `${p.userName}：修为 +${formatCompact(mine.gain)}${qiExpNote(mine.mul, mine.name)}`,
+        `${target.userName}：修为 +${formatCompact(theirs.gain)}${qiExpNote(theirs.mul, theirs.name)}`,
+        ...(rateHit ? ['双方突破率 +2%'] : []),
+      ].join('\n')
     })
 }
 

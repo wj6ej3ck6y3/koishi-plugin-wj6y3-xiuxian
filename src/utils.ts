@@ -3,7 +3,7 @@ import type { Query, Tables } from 'koishi'
 import {
   data, getLevel, getRoot, getGongfa, getFuXiu, getWeapon, getArmor,
   getBodyLevel, computeResonance, getShenTong, getSkillType, getShenTongWeight,
-  weightedPick,
+  weightedPick, getTierName,
 } from './data'
 import { TABLE, Player, BuffRow, FLOORED_FIELDS } from './models'
 import type { ComputedStats, Modifier, FuXiuEntry } from './types'
@@ -241,11 +241,22 @@ export async function getTopStoneHolders(ctx: Context, limit: number): Promise<A
   return rows.map(r => ({ uid: r.uid, value: Number(r.value) || 0 }))
 }
 
+/** 原子扣灵石：仅当余额 ≥ amount 时条件扣减，返回是否成功（不再先读后写） */
 export async function costStone(ctx: Context, uid: number, amount: number): Promise<boolean> {
-  const cur = await getStone(ctx, uid)
-  if (cur < amount) return false
-  await addStone(ctx, uid, -amount)
-  return true
+  const a = Math.floor(amount)
+  if (!Number.isFinite(a) || a < 0) return false
+  if (a === 0) return true
+  try {
+    const res = await ctx.database.set(
+      'monetary',
+      { uid, currency: getCurrency(ctx), value: { $gte: a } },
+      row => ({ value: $.sub(row.value, a) }),
+    )
+    return getAffectedRows(res) !== 0
+  } catch (e) {
+    ctx.logger('xiuxian').warn('costStone error:', e)
+    return false
+  }
 }
 
 // ======================= 原子更新 =======================
@@ -473,19 +484,21 @@ export const ALL_ITEM_TABLES = () => ({
 // ======================= 背包 =======================
 
 export async function addItem(ctx: Context, uid: number, goodsId: number, num = 1) {
-  const exist = await ctx.database.get(TABLE.back, { uid, goodsId })
-  if (exist[0]) {
-    await ctx.database.set(TABLE.back, { uid, goodsId }, {
-      goodsNum: exist[0].goodsNum + num,
-      updateTime: new Date(),
-    })
-  } else {
+  const inc = () => ctx.database.set(TABLE.back, { uid, goodsId }, row => ({
+    goodsNum: $.add(row.goodsNum, num),
+    updateTime: new Date(),
+  }))
+  // 先原子累加；行不存在再创建，创建因并发冲突失败则再累加一次
+  if (getAffectedRows(await inc()) !== 0) return
+  try {
     await ctx.database.create(TABLE.back, {
       uid, goodsId, goodsNum: num,
       createTime: new Date(), updateTime: new Date(),
       dayNum: 0, allNum: 0, actionTime: new Date(0),
       state: 0, bindNum: 0,
     })
+  } catch (e) {
+    if (getAffectedRows(await inc()) === 0) throw e
   }
 }
 
@@ -509,20 +522,15 @@ export async function removeItem(
   num = 1,
   keepEmptyRow = false,
 ): Promise<boolean> {
-  const rows = await ctx.database.get(TABLE.back, { uid, goodsId })
-  if (!rows[0] || rows[0].goodsNum < num) return false
-
-  if (rows[0].goodsNum === num) {
-    if (keepEmptyRow) {
-      await ctx.database.set(TABLE.back, { uid, goodsId }, { goodsNum: 0 })
-    } else {
-      await ctx.database.remove(TABLE.back, { uid, goodsId })
-    }
-  } else {
-    await ctx.database.set(TABLE.back, { uid, goodsId }, {
-      goodsNum: rows[0].goodsNum - num,
-    })
-  }
+  if (!(num > 0)) return false
+  // 条件扣减：仅当持有量 ≥ num 才成功，避免并发重复消耗
+  const res = await ctx.database.set(
+    TABLE.back,
+    { uid, goodsId, goodsNum: { $gte: num } },
+    row => ({ goodsNum: $.sub(row.goodsNum, num) }),
+  )
+  if (getAffectedRows(res) === 0) return false
+  if (!keepEmptyRow) await ctx.database.remove(TABLE.back, { uid, goodsId, goodsNum: { $lte: 0 } })
   return true
 }
 
@@ -1008,14 +1016,15 @@ export async function getQiFlagBonus(ctx: Context, uid: number): Promise<QiFlagB
  * 适用：闭关 / 悬赏令 / 参悟天机 / 探索秘境 / 双修 / 使用丹药；
  * 战斗奖励（世界BOSS、打劫）与兑换奖励（宗门贡献兑换、灵石修炼）不适用。
  */
-export async function applyQiExp(ctx: Context, uid: number, base: number): Promise<{ gain: number; mul: number }> {
-  const { cultivateMul } = await getQiFlagBonus(ctx, uid)
-  return { gain: Math.floor(base * cultivateMul), mul: cultivateMul }
+export async function applyQiExp(ctx: Context, uid: number, base: number): Promise<{ gain: number; mul: number; name: string }> {
+  const { cultivateMul, name } = await getQiFlagBonus(ctx, uid)
+  return { gain: Math.floor(base * cultivateMul), mul: cultivateMul, name }
 }
 
-/** 聚灵旗修为加成提示，如「（聚灵旗 +10%）」；无加成返回空串 */
-export function qiExpNote(mul: number): string {
-  return mul > 1 ? `（聚灵旗 +${Math.round((mul - 1) * 100)}%）` : ''
+/** 聚灵旗修为加成提示，如「（聚灵旗 +10%）」；传入旗名则为「（聚灵旗「名」+10%）」；无加成返回空串 */
+export function qiExpNote(mul: number, name?: string): string {
+  if (!(mul > 1)) return ''
+  return `（聚灵旗${name ? `「${name}」` : ' '}+${Math.round((mul - 1) * 100)}%）`
 }
 
 /** 聚灵旗加成数值（如 0.1）→ 显示用百分比（10） */
@@ -1209,43 +1218,29 @@ export async function getNextId<K extends keyof Tables>(
 
 // ======================= 品阶反查 =======================
 
-let _tierMapCache: Map<number, string> | null = null
-
-function getTierMap(): Map<number, string> {
-  if (_tierMapCache) return _tierMapCache
-  const m = new Map<number, string>()
-  for (const [name, info] of Object.entries(data.tiers as Record<string, { weight: number }>)) {
-    m.set(info.weight, name)
-  }
-  _tierMapCache = m
-  return m
-}
-
 export function getQualityLabel(goodsId: number | string): string {
   const id = String(goodsId)
   const herb = data.herbs[id]
   if (herb && typeof herb.tier === 'number') {
     return `${herb.tier} 阶药材`
   }
-  if (data.pills[id] || data.craftPills[id] || data.qiFlags[id] || data.furnaces[id]) {
-    return ''
-  }
+  if (data.pills[id] || data.craftPills[id]) return ''
   const qualityTables: Array<Record<string, any>> = [
-    data.gongfa, data.fuxiu, data.weapons, data.armors, data.shentong,
+    data.gongfa, data.fuxiu, data.weapons, data.armors, data.shentong, data.qiFlags, data.furnaces,
   ]
   for (const t of qualityTables) {
-    const item = t[id]
-    if (item && typeof item.weight === 'number') {
-      const name = getTierMap().get(item.weight)
-      if (name) return name
-    }
+    const q = t[id]?.quality
+    if (typeof q === 'number') return getTierName(q)
   }
   return ''
 }
 
+const TIER_GROUP_CHARS = ['人', '黄', '玄', '地', '天', '仙']
+
 /**
- * 品阶排序信息：order 升序 = 品阶由低（人）到高（仙）；
+ * 品阶排序信息：order 升序 = 品阶由低（人阶下品=1）到高（仙阶上品=18）；
  * group 为分段用的分组名（如「黄阶」「3 阶药材」，无品阶为空串）。
+ * 直接使用物品自身的品阶编号，不查映射表。
  */
 export function getTierRank(goodsId: number | string): { group: string; order: number } {
   const id = String(goodsId)
@@ -1253,10 +1248,17 @@ export function getTierRank(goodsId: number | string): { group: string; order: n
   if (herb && typeof herb.tier === 'number') {
     return { group: `${herb.tier} 阶药材`, order: herb.tier }
   }
-  const label = getQualityLabel(id)
-  if (!label) return { group: '', order: 0 }
-  const info = (data.tiers as Record<string, { weight: number }>)[label]
-  return { group: label.charAt(0) + '阶', order: info ? -info.weight : 0 }
+  if (data.pills[id] || data.craftPills[id]) return { group: '', order: 0 }
+  const qualityTables: Array<Record<string, any>> = [
+    data.gongfa, data.fuxiu, data.weapons, data.armors, data.shentong, data.qiFlags, data.furnaces,
+  ]
+  for (const t of qualityTables) {
+    const q = t[id]?.quality
+    if (typeof q === 'number') {
+      return { group: (TIER_GROUP_CHARS[Math.ceil(q / 3) - 1] ?? '') + '阶', order: q }
+    }
+  }
+  return { group: '', order: 0 }
 }
 
 export function formatRemainTime(remainMs: number): string {
@@ -1332,4 +1334,31 @@ export async function normalizeFlooredFields(ctx: Context): Promise<number> {
     }
   }
   return fixed
+}
+
+// ======================= 玩家级指令串行锁 =======================
+
+const userLockTails = new Map<number, Promise<void>>()
+const USER_LOCK_TIMEOUT_MS = 30_000
+
+/**
+ * 取得某玩家的指令锁：同一玩家的游戏指令按到达顺序串行执行。
+ * 返回释放函数（可重复调用）；超过 30 秒未释放会自动释放，避免异常路径造成死锁。
+ */
+export async function acquireUserLock(uid: number): Promise<() => void> {
+  const prev = userLockTails.get(uid) ?? Promise.resolve()
+  let release!: () => void
+  const mine = new Promise<void>(resolve => { release = resolve })
+  const tail = prev.then(() => mine)
+  userLockTails.set(uid, tail)
+  await prev
+  const timer = setTimeout(release, USER_LOCK_TIMEOUT_MS)
+  let done = false
+  return () => {
+    if (done) return
+    done = true
+    clearTimeout(timer)
+    release()
+    if (userLockTails.get(uid) === tail) userLockTails.delete(uid)
+  }
 }

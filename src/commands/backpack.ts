@@ -529,70 +529,80 @@ export function registerBackpackCommands(ctx: Context) {
 
       if (!found || !foundId) return '未找到该物品'
 
+      // 输出顺序：名称 → 品阶 → 类型 → 说明 → 境界限制 → 其他补充限制
       const lines: string[] = [`📦 ${found.name}`]
-      if (found.desc) lines.push(`说明：${found.desc}`)
 
       const quality = getQualityLabel(foundId)
       if (quality) lines.push(`品阶：${quality}`)
 
-      // ===== 丹药标签 =====
-      if (found._type === 'pill' && found.tag) {
-        lines.push(`标签：${found.tag}`)
+      const typeLines: string[] = []
+
+      // ===== 丹药 =====
+      if (found._type === 'pill') {
+        typeLines.push(`类型：丹药${found.tag ? `（${found.tag}）` : ''}`)
       }
 
       // ===== 功法 =====
       if (found._type === 'gongfa') {
-        lines.push('类型：主功法（学习后永久累计加成）')
-        lines.push(`加成：${formatModifiers(found.modifiers)}`)
+        typeLines.push('类型：主功法（学习后永久累计加成）')
+        typeLines.push(`加成：${formatModifiers(found.modifiers)}`)
       }
 
       // ===== 辅修功法 =====
       if (found._type === 'fuxiu') {
         const effName = FUXIU_EFFECT_LABEL[found.effect] ?? found.effect
-        lines.push('类型：辅修功法（学习后永久累计加成）')
-        lines.push(`效果：${effName} +${found.value}%`)
+        typeLines.push('类型：辅修功法（学习后永久累计加成）')
+        typeLines.push(`效果：${effName} +${found.value}%`)
       }
 
       // ===== 神通 =====
       if (found._type === 'shentong') {
-        lines.push('类型：神通（学习后战斗中按权重随机释放）')
-        lines.push('战斗效果：')
-        lines.push(...formatShenTongEffect(found))
+        typeLines.push('类型：神通（学习后战斗中按权重随机释放）')
+        typeLines.push('战斗效果：')
+        typeLines.push(...formatShenTongEffect(found))
       }
 
       // ===== 武器 / 防具 =====
       if (found._type === 'weapon' || found._type === 'armor') {
-        lines.push(`类型：${found._type === 'weapon' ? '武器（装备后提升战斗属性）' : '防具（装备后提升战斗属性）'}`)
-        lines.push(`加成：${formatModifiers(found.modifiers)}`)
+        typeLines.push(`类型：${found._type === 'weapon' ? '武器（装备后提升战斗属性）' : '防具（装备后提升战斗属性）'}`)
+        typeLines.push(`加成：${formatModifiers(found.modifiers)}`)
       }
 
       // ===== 聚灵旗 =====
       if (found._type === 'qiflag') {
-        lines.push('类型：聚灵旗（装备后提升各类修为获取与灵田生长速度，战斗奖励与兑换奖励除外）')
-        if (found.cultivateBonus !== undefined) lines.push(`修为获取 +${qiPct(found.cultivateBonus)}%`)
-        if (found.herbSpeedBonus !== undefined) lines.push(`灵田增速 +${qiPct(found.herbSpeedBonus)}%`)
+        typeLines.push('类型：聚灵旗（装备后提升各类修为获取与灵田生长速度，战斗奖励与兑换奖励除外）')
+        if (found.cultivateBonus !== undefined) typeLines.push(`修为获取 +${qiPct(found.cultivateBonus)}%`)
+        if (found.herbSpeedBonus !== undefined) typeLines.push(`灵田增速 +${qiPct(found.herbSpeedBonus)}%`)
       }
 
       // ===== 炼丹炉 =====
       if (found._type === 'furnace') {
-        lines.push('类型：炼丹炉（装备后提升炼丹产出）')
-        lines.push(`多产 +${found.bonusQuantity ?? 0} 枚 / 成功率 +${((found.bonusSuccess ?? 0) * 100).toFixed(0)}%`)
+        typeLines.push('类型：炼丹炉（装备后提升炼丹产出）')
+        typeLines.push(`多产 +${found.bonusQuantity ?? 0} 枚 / 成功率 +${((found.bonusSuccess ?? 0) * 100).toFixed(0)}%`)
       }
 
       // ===== 药材 =====
       // 数据格式：主药 [冷热, 类型, 药力] / 药引 [冷热, 类型, 药力] / 辅药 [类型, 药力]
       if (found._type === 'herb') {
-        lines.push('类型：炼丹药材')
-        if (found.tier) lines.push(`阶位：${found.tier} 阶`)
-        if (Array.isArray(found.main)) lines.push(`主药：${found.main[0] >= 0 ? '+' : ''}${found.main[0]} 温（类型 ${found.main[1]} / 药力 ${found.main[2]}）`)
-        if (Array.isArray(found.guide)) lines.push(`药引：${found.guide[0] >= 0 ? '+' : ''}${found.guide[0]} 温（类型 ${found.guide[1]} / 药力 ${found.guide[2]}）`)
+        typeLines.push('类型：炼丹药材')
+        if (found.tier) typeLines.push(`阶位：${found.tier} 阶`)
+        if (Array.isArray(found.main)) typeLines.push(`主药：${found.main[0] >= 0 ? '+' : ''}${found.main[0]} 温（类型 ${found.main[1]} / 药力 ${found.main[2]}）`)
+        if (Array.isArray(found.guide)) typeLines.push(`药引：${found.guide[0] >= 0 ? '+' : ''}${found.guide[0]} 温（类型 ${found.guide[1]} / 药力 ${found.guide[2]}）`)
         if (Array.isArray(found.aux)) {
           const auxTypeLabel: Record<number, string> = { 3: '主药辅', 4: '药引辅', 6: '攻伐辅' }
-          lines.push(`辅药：${auxTypeLabel[found.aux[0]] ?? `类型 ${found.aux[0]}`}（药力 ${found.aux[1]}）`)
+          typeLines.push(`辅药：${auxTypeLabel[found.aux[0]] ?? `类型 ${found.aux[0]}`}（药力 ${found.aux[1]}）`)
         }
       }
 
-      // ===== 普通丹药的特殊类型说明 =====
+      lines.push(...typeLines)
+      if (found.desc) lines.push(`说明：${found.desc}`)
+
+      // ===== 境界限制 =====
+      const realmId = Number(found.realm) || 0
+      const realmName = realmId > 0 ? (data.levels[String(realmId)]?.name ?? `境界${realmId}`) : '无'
+      lines.push(`最低使用境界：${realmName}`)
+
+      // ===== 其他补充限制 / 丹药特殊类型说明 =====
       const hasBT = found.modifiers?.some((m: any) => m.stat === 'breakthroughBigRate')
       const hasRate = found.modifiers?.some((m: any) => m.stat === 'breakthroughRate')
       if (hasBT) lines.push('效果：大境界突破丹（整局限服一次，成功突破对应境界前一直有效，飞升后重置）')

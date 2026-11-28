@@ -114,7 +114,7 @@ export function registerSectCommands(ctx: Context) {
   // ================= 帮助 =================
   ctx.command('宗门帮助', '宗门指令列表').action(() => [
     '创建宗门 [名称]，创建宗门',
-    '我的宗门，查看宗门信息',
+    '宗门信息，查看宗门信息',
     '宗门列表，查看所有宗门',
     '加入宗门 [编号/名称]，加入指定宗门',
     '宗门捐献 [灵石数]，10 灵石 = 1 贡献',
@@ -169,8 +169,8 @@ export function registerSectCommands(ctx: Context) {
       return `⛩️ 宗门「${name}」创建成功（编号 ${sectId}），你是第一任宗主！`
     })
 
-  // ================= 我的宗门 =================
-  ctx.command('我的宗门', '查看宗门信息').alias('宗门信息').alias('宗门')
+  // ================= 宗门信息 =================
+  ctx.command('宗门信息', '查看宗门信息').alias('宗门').alias('我的宗门')
     .action(async ({ session }) => {
       const p = await requirePlayer(ctx, session)
       if (!p.sectId) return '你尚未加入任何宗门'

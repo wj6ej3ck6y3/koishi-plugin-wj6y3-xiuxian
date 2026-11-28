@@ -25,6 +25,8 @@ export interface Modifier {
 export interface GongfaEntry {
   name: string
   weight: number
+  /** 品阶编号（对照 data/品阶ID.json），无则不显示品阶 */
+  quality?: number
   tier: string
   modifiers: Modifier[]
   desc: string
@@ -33,6 +35,7 @@ export interface GongfaEntry {
 export interface ShenTongEntry {
   name: string
   weight: number
+  quality?: number
   type: number
   atkValue: number | number[]
   mpCost: number
@@ -47,6 +50,7 @@ export interface ShenTongEntry {
 export interface FuXiuEntry {
   name: string
   weight: number
+  quality?: number
   tier: string
   effect: string
   value: number
@@ -56,6 +60,7 @@ export interface FuXiuEntry {
 export interface WeaponOrArmorEntry {
   name: string
   weight: number
+  quality?: number
   tier: string
   modifiers: Modifier[]
   desc: string

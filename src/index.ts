@@ -21,7 +21,7 @@ import {
   getPlayer, resetDaily, getItemNameById, getNextId, addItem, estimatePrice, getSessionUid,
   claimByRemove, cleanupBattleRecords, clearBattleRecords,
   migrateLegacyPillCounts, normalizeFlooredFields,
-  formatCompact,
+  formatCompact, acquireUserLock,
 } from './utils'
 
 export const name = 'xiuxian'
@@ -44,7 +44,7 @@ const XIUXIAN_GAME_COMMANDS = new Set([
   // backpack
   '我的背包', '卸下', '使用', '我的功法', '我的神通',
   // sect
-  '创建宗门', '我的宗门', '加入宗门', '宗门捐献', '宗门成员查看',
+  '创建宗门', '宗门信息', '加入宗门', '宗门捐献', '宗门成员查看',
   '宗门职位变更', '踢出宗门', '宗主传位', '退出宗门',
   '宗门每日供奉', '宗门贡献兑换', '接取宗门任务', '完成宗门任务',
   // bounty
@@ -54,9 +54,9 @@ const XIUXIAN_GAME_COMMANDS = new Set([
   // boss / rift
   '讨伐世界boss', '探索秘境',
   // alchemy / body
-  '炼丹', '炼制', '炼体', '炼体突破',
+  '炼丹', '炼制', '炼体信息', '炼体突破',
   // spot
-  '开辟洞府', '灵气升级', '开垦灵田', '灵田种植', '灵田收获', '查看灵田', '洞府信息', '洞府改名',
+  '开辟洞府', '灵气升级', '开垦灵田', '灵田种植', '灵田收获', '灵田信息', '洞府信息', '洞府改名',
   // shop
   '坊市购买', '坊市上架', '坊市下架', '系统回收',
   // gamble
@@ -101,6 +101,32 @@ export function apply(ctx: Context, config: Config) {
 
     return '⚠️ 你尚未踏入仙途，请先发送「我要修仙」加入仙途。'
   })
+
+  // ======================= 玩家级指令串行锁 =======================
+  // 同一玩家的游戏指令按到达顺序串行执行，防止连发造成的读改写竞态。
+  // 锁在 command/execute 拦截器内取得（只作用于游戏指令），由下方 prepend 中间件在整条指令结束后释放；
+  // 30 秒超时自动释放，兜底中间件之外执行的指令。
+  const RELEASE_KEY = Symbol('xiuxianRelease')
+  ctx.before('command/execute', async (argv) => {
+    const session = argv.session as any
+    const cmdName = argv.command?.name ?? ''
+    if (!session?.userId || !XIUXIAN_GAME_COMMANDS.has(cmdName)) return
+    if (session[RELEASE_KEY]) return
+    const uid = await getSessionUid(ctx, session)
+    if (uid === null) return
+    session[RELEASE_KEY] = await acquireUserLock(uid)
+  })
+  ctx.middleware(async (session, next) => {
+    try {
+      return await next()
+    } finally {
+      const release = (session as any)[RELEASE_KEY]
+      if (release) {
+        (session as any)[RELEASE_KEY] = undefined
+        release()
+      }
+    }
+  }, true)
 
   ctx.on('ready', async () => {
     logger.info('修仙插件已加载')

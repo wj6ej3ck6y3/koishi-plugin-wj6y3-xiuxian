@@ -2,6 +2,7 @@
   "7001": {
     "name": "精铁符剑",
     "weight": 100,
+    "quality": 1,
     "modifiers": [
       {
         "stat": "atk",
@@ -17,6 +18,7 @@
   "7002": {
     "name": "桃木符剑",
     "weight": 90,
+    "quality": 3,
     "modifiers": [
       {
         "stat": "crit",
@@ -32,6 +34,7 @@
   "7003": {
     "name": "精元符剑",
     "weight": 90,
+    "quality": 3,
     "modifiers": [
       {
         "stat": "atk",
@@ -51,6 +54,7 @@
   "7011": {
     "name": "火铜符剑",
     "weight": 80,
+    "quality": 4,
     "modifiers": [
       {
         "stat": "atk",
@@ -66,6 +70,7 @@
   "7012": {
     "name": "青玉符剑",
     "weight": 80,
+    "quality": 4,
     "modifiers": [
       {
         "stat": "crit",
@@ -81,6 +86,7 @@
   "7013": {
     "name": "灵气剑",
     "weight": 80,
+    "quality": 4,
     "modifiers": [
       {
         "stat": "atk",
@@ -100,6 +106,7 @@
   "7021": {
     "name": "辟邪惊雷尺",
     "weight": 80,
+    "quality": 4,
     "modifiers": [
       {
         "stat": "atk",
@@ -115,6 +122,7 @@
   "7022": {
     "name": "七星剑",
     "weight": 80,
+    "quality": 4,
     "modifiers": [
       {
         "stat": "crit",
@@ -130,6 +138,7 @@
   "7023": {
     "name": "流光剑",
     "weight": 80,
+    "quality": 4,
     "modifiers": [
       {
         "stat": "atk",
@@ -149,6 +158,7 @@
   "7031": {
     "name": "金光镜",
     "weight": 70,
+    "quality": 6,
     "modifiers": [
       {
         "stat": "atk",
@@ -160,6 +170,7 @@
   "7032": {
     "name": "阴阳夺魂针",
     "weight": 70,
+    "quality": 6,
     "modifiers": [
       {
         "stat": "crit",
@@ -175,6 +186,7 @@
   "7033": {
     "name": "山河鼎",
     "weight": 70,
+    "quality": 6,
     "modifiers": [
       {
         "stat": "atk",
@@ -190,6 +202,7 @@
   "7041": {
     "name": "离地焰光旗",
     "weight": 60,
+    "quality": 7,
     "modifiers": [
       {
         "stat": "atk",
@@ -205,6 +218,7 @@
   "7042": {
     "name": "青萍剑",
     "weight": 60,
+    "quality": 7,
     "modifiers": [
       {
         "stat": "crit",
@@ -220,6 +234,7 @@
   "7043": {
     "name": "千重峰",
     "weight": 60,
+    "quality": 7,
     "modifiers": [
       {
         "stat": "atk",
@@ -235,6 +250,7 @@
   "7051": {
     "name": "五火七禽扇",
     "weight": 50,
+    "quality": 9,
     "modifiers": [
       {
         "stat": "atk",
@@ -246,6 +262,7 @@
   "7052": {
     "name": "青莲宝色旗",
     "weight": 50,
+    "quality": 9,
     "modifiers": [
       {
         "stat": "crit",
@@ -257,6 +274,7 @@
   "7053": {
     "name": "嗜魂幡",
     "weight": 50,
+    "quality": 9,
     "modifiers": [
       {
         "stat": "atk",
@@ -272,6 +290,7 @@
   "7061": {
     "name": "绝仙剑",
     "weight": 40,
+    "quality": 10,
     "modifiers": [
       {
         "stat": "atk",
@@ -287,6 +306,7 @@
   "7062": {
     "name": "落魂钟",
     "weight": 40,
+    "quality": 10,
     "modifiers": [
       {
         "stat": "crit",
@@ -298,6 +318,7 @@
   "7063": {
     "name": "乾天剑",
     "weight": 40,
+    "quality": 10,
     "modifiers": [
       {
         "stat": "atk",
@@ -317,6 +338,7 @@
   "7071": {
     "name": "乾坤尺",
     "weight": 30,
+    "quality": 12,
     "modifiers": [
       {
         "stat": "atk",
@@ -332,6 +354,7 @@
   "7072": {
     "name": "天地五方旗",
     "weight": 30,
+    "quality": 12,
     "modifiers": [
       {
         "stat": "crit",
@@ -343,6 +366,7 @@
   "7073": {
     "name": "红线遁光针",
     "weight": 30,
+    "quality": 12,
     "modifiers": [
       {
         "stat": "atk",
@@ -362,6 +386,7 @@
   "7081": {
     "name": "陨仙",
     "weight": 25,
+    "quality": 13,
     "modifiers": [
       {
         "stat": "atk",
@@ -373,6 +398,7 @@
   "7082": {
     "name": "惊雷",
     "weight": 25,
+    "quality": 13,
     "modifiers": [
       {
         "stat": "crit",
@@ -384,6 +410,7 @@
   "7083": {
     "name": "承影",
     "weight": 25,
+    "quality": 13,
     "modifiers": [
       {
         "stat": "atk",
@@ -399,6 +426,7 @@
   "7091": {
     "name": "无影剑",
     "weight": 15,
+    "quality": 16,
     "modifiers": [
       {
         "stat": "atk",
@@ -418,6 +446,7 @@
   "7092": {
     "name": "风云幡",
     "weight": 15,
+    "quality": 16,
     "modifiers": [
       {
         "stat": "crit",
@@ -429,6 +458,7 @@
   "7093": {
     "name": "青竹蜂云剑",
     "weight": 15,
+    "quality": 16,
     "modifiers": [
       {
         "stat": "atk",

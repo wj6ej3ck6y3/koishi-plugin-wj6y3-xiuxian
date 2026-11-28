@@ -100,7 +100,7 @@ let _bossDropPoolCache: BossDropEntry[] | null = null
 
 /**
  * 最后一击掉落池：
- *   · 主功法 / 神通 / 武器 / 防具 —— 仅天阶下品及以上（weight ≤ 25）
+ *   · 主功法 / 神通 / 武器 / 防具 —— 仅天阶下品及以上（品阶编号 ≥ 13）
  *   · 多次突破丹（breakthroughRate 累积类，丹藥屬性中的 1500~1505）
  *   · 各级聚灵旗（5000~5004）
  *   · 各级炼丹炉（4001~4003）
@@ -119,20 +119,20 @@ function buildBossDropPool(): BossDropEntry[] {
     })
   }
 
-  // 天阶下品以上 = weight ≤ 25（对应品階概率表：天阶下品=25 / 天阶上品=20 / 仙阶下品=15 / 仙阶上品=10）
-  const HIGH_TIER_MAX_WEIGHT = 25
+  // 天阶下品以上：直接比对物品自身的品阶编号（品阶ID.json：13 = 天阶下品）
+  const HIGH_TIER_MIN_QUALITY = 13
 
   for (const [id, v] of Object.entries(data.gongfa)) {
-    if (v.weight <= HIGH_TIER_MAX_WEIGHT) push(id, v)
+    if ((v.quality ?? 0) >= HIGH_TIER_MIN_QUALITY) push(id, v)
   }
   for (const [id, v] of Object.entries(data.shentong)) {
-    if (v.weight <= HIGH_TIER_MAX_WEIGHT) push(id, v)
+    if ((v.quality ?? 0) >= HIGH_TIER_MIN_QUALITY) push(id, v)
   }
   for (const [id, v] of Object.entries(data.weapons)) {
-    if (v.weight <= HIGH_TIER_MAX_WEIGHT) push(id, v)
+    if ((v.quality ?? 0) >= HIGH_TIER_MIN_QUALITY) push(id, v)
   }
   for (const [id, v] of Object.entries(data.armors)) {
-    if (v.weight <= HIGH_TIER_MAX_WEIGHT) push(id, v)
+    if ((v.quality ?? 0) >= HIGH_TIER_MIN_QUALITY) push(id, v)
   }
 
   // 多次突破丹：按 stat === 'breakthroughRate' 识别（1500~1505 冰心丹~天命炼心丹）

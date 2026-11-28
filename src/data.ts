@@ -20,7 +20,7 @@ export const data = {
   gongfa:       load<GongfaEntry>('功法加成.json'),
   shentong:     load<ShenTongEntry>('神通手段.json'),
   fuxiu:        load<FuXiuEntry>('輔修功法.json'),
-  tiers:        load<{ weight: number; color: string }>('品階概率.json'),
+  tiers:        load<string>('品階ID.json'),
   resonance:    load<any>('境界共鳴.json') as ResonanceData,
   levels:       load<LevelData>('境界屬性.json'),
   breakRates:   load<any>('突破概率.json') as BreakthroughRates,
@@ -40,6 +40,11 @@ export const data = {
 }
 
 // ---------- 通用查表工具 ----------
+
+/** 品阶编号 → 品阶名（品阶ID.json）；查不到返回空串 */
+export function getTierName(id: number | string): string {
+  return data.tiers[String(id)] ?? ''
+}
 
 export function getRoot(id: string): RootData | undefined { return data.roots[id] }
 export function getLevel(id: string): LevelData | undefined { return data.levels[id] }

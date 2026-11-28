@@ -29,7 +29,7 @@ export function registerSpotCommands(ctx: Context) {
   ctx.command('洞府帮助', '洞天指令').action(() => [
     '开辟洞府 [名称]   灵气升级   开垦灵田',
     '灵田种植 [药材] [数量|all]，数量默认 1，填 all 则种满或药材耗尽',
-    '灵田收获 [编号]   查看灵田',
+    '灵田收获 [编号]   灵田信息',
     '洞府信息   洞府改名 [名称]'
   ].join('\n'))
 
@@ -207,7 +207,7 @@ export function registerSpotCommands(ctx: Context) {
       }
     })
 
-  ctx.command('查看灵田', '查看灵田')
+  ctx.command('灵田信息', '查看灵田').alias('灵田').alias('我的灵田')
     .action(async ({ session }) => {
       const p = await requirePlayer(ctx, session)
       const rows = await ctx.database.get(TABLE.plot, { uid: p.uid })
@@ -220,7 +220,7 @@ export function registerSpotCommands(ctx: Context) {
       }).join('\n')
     })
 
-  ctx.command('洞府信息', '查看洞府').alias('我的洞府')
+  ctx.command('洞府信息', '查看洞府').alias('我的洞府').alias('洞府')
     .action(async ({ session }) => {
       const p = await requirePlayer(ctx, session)
       if (!p.blessedSpotFlag) return '尚未开辟洞府'

@@ -5,7 +5,7 @@ import { TABLE } from '../models'
 import {
   requirePlayer, addStone, addItem, addPlayerExp, applyQiExp, qiExpNote, rollRatioExp, getRiftOutcomeWeights, floorRow,
   getBusyKind, getDropCategoryWeights, rollDrops, mergeDrops, formatDropList,
-  isSameDay, formatRemainTime,
+  isSameDay, formatRemainTime, getAffectedRows,
   formatCompact,
 } from '../utils'
 
@@ -30,6 +30,7 @@ export function registerRiftCommands(ctx: Context, config: Config) {
       const now = new Date()
       const last = new Date(p.riftCd)
       const sameDay = isSameDay(last, now)
+      const dbCount = p.riftDailyCount
       if (!sameDay) {
         p.riftDailyCount = 0
       }
@@ -40,9 +41,13 @@ export function registerRiftCommands(ctx: Context, config: Config) {
       }
 
       // 更新 CD + 次数
-      await ctx.database.set(TABLE.player, { uid: p.uid }, {
+      // 条件更新（匹配读到的旧值）：并发的第二次请求会因旧值已变而失败
+      const claim = await ctx.database.set(TABLE.player, {
+        uid: p.uid, riftCd: new Date(last), riftDailyCount: dbCount,
+      }, {
         riftCd: now, riftDailyCount: p.riftDailyCount + 1,
       })
+      if (getAffectedRows(claim) === 0) return '冷却中，请稍后再试'
 
       // 抽取结果
       const outcomeW = getRiftOutcomeWeights(config)

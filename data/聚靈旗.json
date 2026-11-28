@@ -1,35 +1,40 @@
 {
   "5000": {
-    "name": "一级聚灵旗",
+    "name": "人阶聚灵旗",
     "weight": 40,
+    "quality": 3,
     "cultivateBonus": 0.1,
     "herbSpeedBonus": 0.2,
     "desc": "微聚灵气，初具其效。"
   },
   "5001": {
-    "name": "二级聚灵旗",
+    "name": "黄阶聚灵旗",
     "weight": 35,
+    "quality": 6,
     "cultivateBonus": 0.2,
     "herbSpeedBonus": 0.4,
     "desc": "灵气渐聚，修炼稍速。"
   },
   "5002": {
-    "name": "三级聚灵旗",
+    "name": "玄阶聚灵旗",
     "weight": 30,
+    "quality": 9,
     "cultivateBonus": 0.3,
     "herbSpeedBonus": 0.6,
     "desc": "灵气汇聚，修炼更速。"
   },
   "5003": {
-    "name": "四级聚灵旗",
+    "name": "地阶聚灵旗",
     "weight": 25,
+    "quality": 12,
     "cultivateBonus": 0.4,
     "herbSpeedBonus": 0.8,
     "desc": "灵气翻涌，修炼大速。"
   },
   "5004": {
-    "name": "仙级聚灵旗",
+    "name": "天阶聚灵旗",
     "weight": 20,
+    "quality": 15,
     "cultivateBonus": 0.5,
     "herbSpeedBonus": 1,
     "desc": "仙灵汇聚，修炼神速。"

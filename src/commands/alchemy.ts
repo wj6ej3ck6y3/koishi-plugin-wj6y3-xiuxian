@@ -36,9 +36,12 @@ export function checkTemperatureBalance(mainHerb: any, guideHerb: any = mainHerb
   return mainTemp + guideTemp === 0
 }
 
+/** 「炼丹」列出的丹方列表有效期（毫秒） */
+const RECIPE_TTL_MS = 120_000
+
 export function registerAlchemyCommands(ctx: Context) {
   // 每位玩家最近一次「炼丹」列出的丹方（随插件实例创建 / 释放，炼制后清除）
-  const recipeCache = new Map<number, CraftResult[]>()
+  const recipeCache = new Map<number, { list: CraftResult[]; expireAt: number }>()
   ctx.on('dispose', () => recipeCache.clear())
 
   ctx.command('炼丹帮助', '炼丹指令').action(() => [
@@ -103,7 +106,10 @@ export function registerAlchemyCommands(ctx: Context) {
         })
       }
 
-      recipeCache.set(p.uid, list)
+      // 写入时顺手清掉所有已过期的列表（无需定时器）
+      const nowTs = Date.now()
+      for (const [uid, e] of recipeCache) if (nowTs > e.expireAt) recipeCache.delete(uid)
+      recipeCache.set(p.uid, { list, expireAt: nowTs + RECIPE_TTL_MS })
       if (!list.length) return '背包中没有可炼制的丹方'
       const lines = list.map(r => {
         const mn = (data.herbs as any)[r.mainId]?.name ?? r.mainId
@@ -115,8 +121,8 @@ export function registerAlchemyCommands(ctx: Context) {
       const segments: string[] = []
       for (let i = 0; i < total; i++) {
         const head = total > 1
-          ? `⚗️ 可炼制丹方（第 ${i + 1}/${total} 段，发送「炼制 [序号]」）`
-          : '⚗️ 可炼制丹方（发送「炼制 [序号]」）'
+          ? `⚗️ 可炼制丹方（第 ${i + 1}/${total} 段，发送「炼制 [序号]」，${RECIPE_TTL_MS / 1000} 秒内有效）`
+          : `⚗️ 可炼制丹方（发送「炼制 [序号]」，${RECIPE_TTL_MS / 1000} 秒内有效）`
         segments.push(head + '\n' + lines.slice(i * RECIPES_PER_SEGMENT, (i + 1) * RECIPES_PER_SEGMENT).join('\n'))
       }
       await sendSegments(session, segments)
@@ -126,7 +132,12 @@ export function registerAlchemyCommands(ctx: Context) {
     .action(async ({ session }, no) => {
       if (!no) return '请输入序号'
       const p = await requirePlayer(ctx, session)
-      const list = recipeCache.get(p.uid) || []
+      const entry = recipeCache.get(p.uid)
+      if (entry && Date.now() > entry.expireAt) {
+        recipeCache.delete(p.uid)
+        return `丹方列表已过期（超过 ${RECIPE_TTL_MS / 1000} 秒），请重新发送「炼丹」`
+      }
+      const list = entry?.list ?? []
       const r = list[no - 1]
       if (!r) return '序号不存在'
 
