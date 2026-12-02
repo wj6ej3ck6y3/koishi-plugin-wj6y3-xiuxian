@@ -612,6 +612,14 @@ export async function requireBattleReadyPlayer(
 
 // ======================= 战斗引擎 =======================
 
+export interface CombatBuff {
+  kind: 'atk' | 'def'
+  value: number
+  remain: number
+  /** 尚未生效（攻击增益施放当回合） */
+  fresh?: boolean
+}
+
 export interface CombatUnit {
   name: string
   hp: number; maxhp: number
@@ -627,8 +635,11 @@ export interface CombatUnit {
   tempAtkMul?: number
   /** 生效中的减伤神通增益总和（比例） */
   tempDefSum?: number
-  tempBuffRemain?: number
+  /** 逐笔记录的增益：各自倒数、到期只移除自己那一笔 */
+  buffs?: CombatBuff[]
   dotList?: Array<{
+    /** 本回合刚挂上：回合末只清旗标，下回合起结算 */
+    fresh?: boolean
     multiplier: number
     remainTurns: number
     sourceName: string
@@ -688,6 +699,33 @@ export function calcOneHit(
   return { dmg, crit }
 }
 
+/** 依生效中的增益重算倍率：攻击增益连乘、减伤增益加总；仅在增益清单变动时调用 */
+function refreshBuffMods(u: CombatUnit): void {
+  let atkMul = 1
+  let defSum = 0
+  for (const b of u.buffs ?? []) {
+    if (b.fresh) continue
+    if (b.kind === 'atk') atkMul *= 1 + b.value
+    else defSum += b.value
+  }
+  u.tempAtkMul = atkMul
+  u.tempDefSum = defSum
+}
+
+/** 回合末推进增益：待生效的转为生效（不扣次数），其余倒数、归零移除 */
+function tickBuffs(u: CombatUnit): void {
+  if (!u.buffs?.length) return
+  let changed = false
+  for (const b of u.buffs) {
+    if (b.fresh) { b.fresh = false; changed = true }
+    else b.remain -= 1
+  }
+  const alive = u.buffs.filter(b => b.remain > 0)
+  if (alive.length !== u.buffs.length) changed = true
+  u.buffs = alive
+  if (changed) refreshBuffMods(u)
+}
+
 const BASIC_ATTACK_WEIGHT = 200
 
 type BattleAction = { kind: 'basic' } | { kind: 'shentong'; id: number }
@@ -745,13 +783,14 @@ export function simulateBattle(a: CombatUnit, b: CombatUnit, maxRound = 30): {
 
     if (st.type === 3) {
       if (st.buffType === 1) {
-        att.tempAtkMul = (att.tempAtkMul ?? 1) * (1 + (st.buffValue ?? 0))
-        att.tempBuffRemain = Math.max(att.tempBuffRemain ?? 0, st.turnCost)
-        log.push({ round, text: `${att.name} 施展「${st.name}」，攻击提升 ${Math.floor((st.buffValue ?? 0) * 100)}%（${st.turnCost} 回合）` })
+        // 攻击神通：下回合起生效
+        ;(att.buffs ??= []).push({ kind: 'atk', value: st.buffValue ?? 0, remain: st.turnCost, fresh: true })
+        log.push({ round, text: `${att.name} 施展「${st.name}」，攻击提升 ${Math.floor((st.buffValue ?? 0) * 100)}%（下回合起 ${st.turnCost} 回合）` })
       } else if (st.buffType === 2) {
         // 减伤神通：增益按「总和」累加，计入减伤公式（原减伤 × 总和）
-        att.tempDefSum = (att.tempDefSum ?? 0) + (st.buffValue ?? 0)
-        att.tempBuffRemain = Math.max(att.tempBuffRemain ?? 0, st.turnCost)
+        // 本回合立即生效
+        ;(att.buffs ??= []).push({ kind: 'def', value: st.buffValue ?? 0, remain: st.turnCost })
+        refreshBuffMods(att)
         log.push({ round, text: `${att.name} 施展「${st.name}」，减伤提升 ${Math.floor((st.buffValue ?? 0) * 100)}%（${st.turnCost} 回合）` })
       }
       return false
@@ -772,13 +811,14 @@ export function simulateBattle(a: CombatUnit, b: CombatUnit, maxRound = 30): {
           exist.source = att
         } else {
           def.dotList.push({
+            fresh: true,
             multiplier: mul,
             remainTurns: st.turnCost - 1,
             sourceName: st.name,
             source: att,
           })
         }
-        log.push({ round, text: `${def.name} 陷入「${st.name}」持续伤害（每回合 ×${mul.toFixed(2)} 重算，共 ${st.turnCost} 次）` })
+        log.push({ round, text: `${def.name} 陷入「${st.name}」持续伤害（下回合起每回合 ×${mul.toFixed(2)} 重算，含首击共 ${st.turnCost} 次）` })
       }
       return def.hp <= 0
     }
@@ -816,12 +856,9 @@ export function simulateBattle(a: CombatUnit, b: CombatUnit, maxRound = 30): {
     for (const [id, v] of cdB) if (v > 0) cdB.set(id, v - 1)
 
     for (const u of [a, b]) {
-      if (u.tempBuffRemain && u.tempBuffRemain > 0) {
-        u.tempBuffRemain -= 1
-        if (u.tempBuffRemain === 0) { u.tempAtkMul = undefined; u.tempDefSum = undefined }
-      }
       if (u.dotList && u.dotList.length > 0) {
         for (const dot of u.dotList) {
+          if (dot.fresh) { dot.fresh = false; continue }
           const { dmg, crit } = calcOneHit(dot.source, u, dot.multiplier, 0.5)
           u.hp = Math.max(0, u.hp - dmg)
           log.push({ round: r, text: `${u.name} 受到「${dot.sourceName}」持续伤害 ${formatCompact(dmg)}${crit ? '（暴击！）' : ''}，剩 ${formatCompact(u.hp)}/${formatCompact(u.maxhp)}` })
@@ -831,6 +868,10 @@ export function simulateBattle(a: CombatUnit, b: CombatUnit, maxRound = 30): {
         if (u.hp <= 0) return { winner: u === a ? 'b' : 'a', log }
       }
     }
+
+    // 放在持续伤害结算之后：本回合末的结算不会提前吃到下回合起算的攻击增益
+    tickBuffs(a)
+    tickBuffs(b)
   }
 
   const aPct = a.hp / a.maxhp, bPct = b.hp / b.maxhp

@@ -74,7 +74,7 @@ function formatShenTongEffect(st: ShenTongEntry | undefined): string[] {
   // type 2：持续伤害
   if (st.type === 2) {
     const per = Number(st.atkValue)
-    lines.push(`  · 每回合伤害 ×${per.toFixed(2)}，持续 ${st.turnCost} 回合`)
+    lines.push(`  · 每回合伤害 ×${per.toFixed(2)}，共 ${st.turnCost} 次（施放即首击，下回合起持续结算）`)
     lines.push(`  · ${mpPart}｜${ratePart}｜${cdPart}`)
     return lines
   }
@@ -86,7 +86,7 @@ function formatShenTongEffect(st: ShenTongEntry | undefined): string[] {
     if (st.buffType === 1) buffDesc = `攻击提升 ${buffVal}%`
     else if (st.buffType === 2) buffDesc = `减伤提升 ${buffVal}%（原减伤 × ${buffVal}%）`
     else buffDesc = `增益 ${buffVal}%`
-    lines.push(`  · ${buffDesc}｜持续 ${st.turnCost} 回合`)
+    lines.push(`  · ${buffDesc}｜${st.buffType === 1 ? '下回合起' : '本回合起'}持续 ${st.turnCost} 回合`)
     lines.push(`  · ${mpPart}｜${ratePart}｜${cdPart}`)
     return lines
   }
