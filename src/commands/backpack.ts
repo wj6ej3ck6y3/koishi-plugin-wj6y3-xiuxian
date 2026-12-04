@@ -22,6 +22,8 @@ import {
   DUE_PILL_ID,
   formatCompact,
   sendSegments,
+  checkBreakthrough,
+  computeOneShotBreakthroughBonus,
 } from '../utils'
 
 
@@ -300,9 +302,9 @@ export function registerBackpackCommands(ctx: Context) {
       return `📤 已卸下${target.label}「${name}」（物品仍在背包中）`
     })
 
-  // ===== 使用（每次固定 1 份） =====
-  ctx.command('使用 <name:string>', '使用 / 学习物品，每次使用 1 份')
-    .action(async ({ session }, name) => {
+  // ===== 使用（默认 1 份；数量仅对可重复服用的丹药生效，其余物品忽略） =====
+  ctx.command('使用 <name:string> [count:posint]', '使用 / 学习物品，可重复服用的丹药可指定数量')
+    .action(async ({ session }, name, count) => {
       if (!name) return '请输入要使用的物品名称'
       const p = await requirePlayer(ctx, session)
       const found = await findItemInBackpack(ctx, p.uid, name)
@@ -362,40 +364,72 @@ export function registerBackpackCommands(ctx: Context) {
 
         // 整局限服次数（目前仅攻击丹每种 5 次），记录在独立表中，与背包行无关
         const limit = getPillUseLimit(meta)
+        let limitLeft = Infinity
         if (limit !== undefined) {
           const used = await getPillUsedCount(ctx, p.uid, goodsId)
           if (used >= limit) return `「${meta.name}」整局限服 ${limit} 次，你已服用 ${used} 次`
+          limitLeft = limit - used
+        }
+
+        // 本次最多可服颗数：受输入数量、持有数、剩余限服次数限制
+        const requested = count ?? 1
+        const [backRow] = await ctx.database.get(TABLE.back, { uid: p.uid, goodsId })
+        const owned = backRow?.goodsNum ?? 0
+        let max = requested
+        let shortReason = ''
+        if (owned < max) { max = owned; shortReason = '持有不足' }
+        if (limitLeft < max) { max = limitLeft; shortReason = '达限服次数' }
+
+        const isRecovery = meta.tag === '回复丹'
+        const isRatePill = (meta.modifiers ?? []).some((m: any) => m.stat === 'breakthroughRate')
+        const oneShotBonus = isRatePill
+          ? (await computeOneShotBreakthroughBonus(ctx, p.uid, p.level)).bonus
+          : 0
+
+        // 逐颗在内存中结算，状态回满 / 突破率达 100% 即停；扣除成功后才落库
+        let num = 0
+        let expGain = 0
+        let atkGain = 0
+        while (num < max) {
+          if (isRecovery && p.hp >= p.maxhp && p.mp >= p.maxmp) {
+            if (!num) return '状态巅峰，无需回复'
+            shortReason = '状态已满'
+            break
+          }
+          if (isRatePill && checkBreakthrough(p).rate + oneShotBonus >= 100) {
+            if (!num) return '当前突破率已达 100%，无需服用'
+            shortReason = '突破率已满'
+            break
+          }
+          num++
+          for (const m of meta.modifiers ?? []) {
+            if (m.stat === 'exp' && m.mode === 'flat') {
+              expGain += m.value
+            } else if (m.stat === 'breakthroughRate') {
+              p.levelUpRate = (p.levelUpRate || 0) + Math.round(m.value * 100)
+            } else if (m.stat === 'hp') {
+              // 回复气血（受 maxhp 封顶）
+              p.hp = Math.min(p.maxhp, p.hp + Math.floor(p.maxhp * (m.value ?? 0)))
+
+              // ✅ 回复丹：按「回血比例的一半」回复真元（基于 maxmp，不扣当前气血是否满）
+              if (meta.tag === '回复丹') {
+                const isPct = (m.mode ?? 'pct') === 'pct'
+                const mpHeal = isPct
+                  ? Math.floor(p.maxmp * (m.value ?? 0) / 2)
+                  : Math.floor((m.value ?? 0) / 2)
+                if (mpHeal > 0) p.mp = Math.min(p.maxmp, p.mp + mpHeal)
+              }
+            } else if (m.stat === 'mp') {
+              p.mp = Math.min(p.maxmp, p.mp + Math.floor(p.maxmp * (m.value ?? 0)))
+            } else if (m.stat === 'atk' && m.mode === 'flat') {
+              atkGain += m.value
+            }
+          }
         }
 
         // 先扣物品，扣除成功才生效
-        if (!(await removeItem(ctx, p.uid, goodsId, 1))) return '物品数量不足'
-        if (limit !== undefined) await addPillUsedCount(ctx, p.uid, goodsId, 1)
-
-        let expGain = 0
-        let atkGain = 0
-        for (const m of meta.modifiers ?? []) {
-          if (m.stat === 'exp' && m.mode === 'flat') {
-            expGain += m.value
-          } else if (m.stat === 'breakthroughRate') {
-            p.levelUpRate = (p.levelUpRate || 0) + Math.round(m.value * 100)
-          } else if (m.stat === 'hp') {
-            // 回复气血（受 maxhp 封顶）
-            p.hp = Math.min(p.maxhp, p.hp + Math.floor(p.maxhp * (m.value ?? 0)))
-
-            // ✅ 回复丹：按「回血比例的一半」回复真元（基于 maxmp，不扣当前气血是否满）
-            if (meta.tag === '回复丹') {
-              const isPct = (m.mode ?? 'pct') === 'pct'
-              const mpHeal = isPct
-                ? Math.floor(p.maxmp * (m.value ?? 0) / 2)
-                : Math.floor((m.value ?? 0) / 2)
-              if (mpHeal > 0) p.mp = Math.min(p.maxmp, p.mp + mpHeal)
-            }
-          } else if (m.stat === 'mp') {
-            p.mp = Math.min(p.maxmp, p.mp + Math.floor(p.maxmp * (m.value ?? 0)))
-          } else if (m.stat === 'atk' && m.mode === 'flat') {
-            atkGain += m.value
-          }
-        }
+        if (!(await removeItem(ctx, p.uid, goodsId, num))) return '物品数量不足'
+        if (limit !== undefined) await addPillUsedCount(ctx, p.uid, goodsId, num)
 
         if (atkGain) {
           await getOrCreateBuff(ctx, p.uid)
@@ -418,7 +452,10 @@ export function registerBackpackCommands(ctx: Context) {
         const hasHpRecovery = (meta.modifiers ?? []).some((m: any) => m.stat === 'hp')
         const hasMpRecovery = (meta.modifiers ?? []).some((m: any) => m.stat === 'mp')
 
-        let msg = `✅ 使用了 1 个「${meta.name}」`
+        let msg = `✅ 使用了 ${num} 个「${meta.name}」`
+        if (num < requested && shortReason) {
+          msg += `（${shortReason}，未用满 ${requested} 个）`
+        }
         if (limit !== undefined) {
           msg += `（整局已服 ${await getPillUsedCount(ctx, p.uid, goodsId)}/${limit} 次）`
         }
