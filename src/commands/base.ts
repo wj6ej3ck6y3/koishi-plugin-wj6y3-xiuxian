@@ -24,7 +24,7 @@ import {
 
 export function registerBaseCommands(ctx: Context, config: Config) {
   // ---------- 建号 ----------
-  ctx.command('我要修仙', '踏上仙途')
+  ctx.command('我要修仙', '踏上仙途').alias('踏入仙途')
     .action(async ({ session }) => {
       if (!session) return
       const uid = await getSessionUid(ctx, session)

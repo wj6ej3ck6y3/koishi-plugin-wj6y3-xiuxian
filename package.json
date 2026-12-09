@@ -6,7 +6,7 @@
   "type": "commonjs",
   "files": [
     "lib",
-    "data"
+    "defaults"
   ],
   "scripts": {
     "build": "tsc --project tsconfig.json --emitDeclarationOnly false"

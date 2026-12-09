@@ -24,8 +24,12 @@ import {
   sendSegments,
   checkBreakthrough,
   computeOneShotBreakthroughBonus,
+  realmSuffix,
 } from '../utils'
 
+
+/** 药材辅药类型（aux[0]）→ 中文名 */
+const HERB_AUX_LABEL: Record<number, string> = { 3: '主药辅', 4: '药引辅', 6: '攻伐辅' }
 
 /** 辅修 effect → 中文名 */
 const FUXIU_EFFECT_LABEL: Record<string, string> = {
@@ -242,7 +246,9 @@ export function registerBackpackCommands(ctx: Context) {
         const qualityStr = quality ? `[${quality}] ` : ''
         const tag = (meta as any)?.tag
         const tagStr = tag ? `【${tag}】` : ''
-        return `· ${qualityStr}${tagStr}${nameOf(it)} ×${it.goodsNum}${mark}`
+        const aux = (meta as any)?._type === 'herb' ? (meta as any).aux : undefined
+        const auxStr = Array.isArray(aux) ? `(${HERB_AUX_LABEL[aux[0]] ?? `类型 ${aux[0]}`})` : ''
+        return `· ${qualityStr}${tagStr}${nameOf(it)}${realmSuffix(meta as any)}${auxStr} ×${it.goodsNum}${mark}`
       }
 
       const known = new Set(BACKPACK_TYPE_ORDER.map(([t]) => t))
@@ -362,7 +368,7 @@ export function registerBackpackCommands(ctx: Context) {
           return `境界不足，需达到「${data.levels[String(meta.realm)]?.name}」`
         }
 
-        // 整局限服次数（目前仅攻击丹每种 5 次），记录在独立表中，与背包行无关
+        // 整局限服次数（目前仅攻击丹每种 6 次），记录在独立表中，与背包行无关
         const limit = getPillUseLimit(meta)
         let limitLeft = Infinity
         if (limit !== undefined) {
@@ -626,8 +632,7 @@ export function registerBackpackCommands(ctx: Context) {
         if (Array.isArray(found.main)) typeLines.push(`主药：${found.main[0] >= 0 ? '+' : ''}${found.main[0]} 温（类型 ${found.main[1]} / 药力 ${found.main[2]}）`)
         if (Array.isArray(found.guide)) typeLines.push(`药引：${found.guide[0] >= 0 ? '+' : ''}${found.guide[0]} 温（类型 ${found.guide[1]} / 药力 ${found.guide[2]}）`)
         if (Array.isArray(found.aux)) {
-          const auxTypeLabel: Record<number, string> = { 3: '主药辅', 4: '药引辅', 6: '攻伐辅' }
-          typeLines.push(`辅药：${auxTypeLabel[found.aux[0]] ?? `类型 ${found.aux[0]}`}（药力 ${found.aux[1]}）`)
+          typeLines.push(`辅药：${HERB_AUX_LABEL[found.aux[0]] ?? `类型 ${found.aux[0]}`}（药力 ${found.aux[1]}）`)
         }
       }
 

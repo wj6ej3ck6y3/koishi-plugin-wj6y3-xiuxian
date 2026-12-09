@@ -1,42 +1,129 @@
-import { readFileSync } from 'fs'
+import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'fs'
 import { resolve } from 'path'
 import type {
   RootData, LevelData, GongfaEntry, ShenTongEntry, FuXiuEntry,
   WeaponOrArmorEntry, PillEntry, BodyLevelEntry, ResonanceData, BreakthroughRates,
 } from './types'
 
-const DATA_DIR = resolve(__dirname, '../data')
+/** 包内预设模板目录（仅作模板，不直接读取） */
+const DEFAULTS_DIR = resolve(__dirname, '../defaults')
+/** 实际数据目录名（位于 Koishi 实例目录的 data 下） */
+const DATA_SUBDIR = 'wj6y3-xiuxian'
 
-function load<T = any>(file: string): Record<string, T> {
-  const path = resolve(DATA_DIR, file)
+export interface GameData {
+  gongfa: Record<string, GongfaEntry>
+  shentong: Record<string, ShenTongEntry>
+  fuxiu: Record<string, FuXiuEntry>
+  tiers: Record<string, string>
+  resonance: ResonanceData
+  levels: Record<string, LevelData>
+  breakRates: BreakthroughRates
+  bodyLevels: Record<string, BodyLevelEntry>
+  sectPositions: Record<string, { position: number }>
+  bounty: Record<string, any>
+  pills: Record<string, PillEntry>
+  craftPills: Record<string, any>
+  furnaces: Record<string, any>
+  herbs: Record<string, any>
+  qiFlags: Record<string, any>
+  spotQi: Record<string, any>
+  shopAutoPool: Record<string, any>
+  weapons: Record<string, WeaponOrArmorEntry>
+  armors: Record<string, WeaponOrArmorEntry>
+  roots: Record<string, RootData>
+}
+
+/** data 字段 → 数据文件名 */
+const DATA_FILES: Record<keyof GameData, string> = {
+  gongfa: '功法加成.json',
+  shentong: '神通手段.json',
+  fuxiu: '輔修功法.json',
+  tiers: '品階ID.json',
+  resonance: '境界共鳴.json',
+  levels: '境界屬性.json',
+  breakRates: '突破概率.json',
+  bodyLevels: '練體境界.json',
+  sectPositions: '宗門職位.json',
+  bounty: '懸賞令.json',
+  pills: '丹藥屬性.json',
+  craftPills: '煉丹丹藥.json',
+  furnaces: '煉丹爐.json',
+  herbs: '煉丹藥材.json',
+  qiFlags: '聚靈旗.json',
+  spotQi: '洞府靈氣.json',
+  shopAutoPool: '坊市自動上架.json',
+  weapons: '武器屬性.json',
+  armors: '防具屬性.json',
+  roots: '靈根屬性.json',
+}
+
+/** 游戏数据；apply() 开头调用 initData 后才可读取 */
+export const data = {} as GameData
+
+function readJson(path: string, label: string): any {
   try {
     return JSON.parse(readFileSync(path, 'utf-8'))
   } catch (e: any) {
-    throw new Error(`修仙数据文件「${file}」读取或解析失败（${path}）：${e?.message ?? e}`)
+    throw new Error(`${label}读取或解析失败（${path}）：${e?.message ?? e}`)
   }
 }
 
-export const data = {
-  gongfa:       load<GongfaEntry>('功法加成.json'),
-  shentong:     load<ShenTongEntry>('神通手段.json'),
-  fuxiu:        load<FuXiuEntry>('輔修功法.json'),
-  tiers:        load<string>('品階ID.json'),
-  resonance:    load<any>('境界共鳴.json') as ResonanceData,
-  levels:       load<LevelData>('境界屬性.json'),
-  breakRates:   load<any>('突破概率.json') as BreakthroughRates,
-  bodyLevels:   load<BodyLevelEntry>('練體境界.json'),
-  sectPositions:load<{ position: number }>('宗門職位.json'),
-  bounty:       load<any>('懸賞令.json'),
-  pills:        load<PillEntry>('丹藥屬性.json'),
-  craftPills:   load<any>('煉丹丹藥.json'),
-  furnaces:     load<any>('煉丹爐.json'),
-  herbs:        load<any>('煉丹藥材.json'),
-  qiFlags:      load<any>('聚靈旗.json'),
-  spotQi:       load<any>('洞府靈氣.json'),
-  shopAutoPool: load<any>('坊市自動上架.json'),
-  weapons:      load<WeaponOrArmorEntry>('武器屬性.json'),
-  armors:       load<WeaponOrArmorEntry>('防具屬性.json'),
-  roots:        load<RootData>('靈根屬性.json'),
+function isPlainObject(v: any): v is Record<string, any> {
+  return v !== null && typeof v === 'object' && !Array.isArray(v)
+}
+
+function typeOf(v: any): string {
+  return v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v
+}
+
+/**
+ * 对照预设递归比对：只检查「预设有、当前缺」的键与类型不一致。
+ * 数组与基本型别只比对类型；玩家新增的键不检查。
+ */
+function compareFields(def: any, cur: any, path: string[], report: (path: string[], reason: string) => void) {
+  if (isPlainObject(def)) {
+    if (!isPlainObject(cur)) { report(path, `类型应为对象，实际为 ${typeOf(cur)}`); return }
+    for (const key of Object.keys(def)) {
+      if (!(key in cur)) { report([...path, key], path.length === 0 ? '条目缺失' : '栏位缺失'); continue }
+      compareFields(def[key], cur[key], [...path, key], report)
+    }
+    return
+  }
+  if (typeOf(def) !== typeOf(cur)) report(path, `类型应为 ${typeOf(def)}，实际为 ${typeOf(cur)}`)
+}
+
+const MAX_WARN_PER_FILE = 30
+
+/**
+ * 载入游戏数据：实际数据位于 <baseDir>/data/wj6y3-xiuxian/。
+ * 缺失的文件从包内 defaults 复制（只重建缺失的）；已存在的文件不改动，仅对照预设检查栏位并打印警告。
+ */
+export function initData(baseDir: string, logger: { info(...a: any[]): void; warn(...a: any[]): void }) {
+  const dir = resolve(baseDir, 'data', DATA_SUBDIR)
+  mkdirSync(dir, { recursive: true })
+
+  for (const [key, file] of Object.entries(DATA_FILES)) {
+    const path = resolve(dir, file)
+    const defPath = resolve(DEFAULTS_DIR, file)
+    if (!existsSync(path)) {
+      copyFileSync(defPath, path)
+      logger.info(`数据文件「${file}」不存在，已按预设建立：${path}`)
+    }
+    const cur = readJson(path, `修仙数据文件「${file}」`)
+
+    const def = readJson(defPath, `包内预设文件「${file}」`)
+    let count = 0
+    compareFields(def, cur, [], (p, reason) => {
+      count++
+      if (count > MAX_WARN_PER_FILE) return
+      const entry = p[0] ?? '(根)'
+      const field = p.length > 1 ? `，栏位「${p.slice(1).join('.')}」` : ''
+      logger.warn(`数据文件「${file}」条目「${entry}」${field}：${reason}`)
+    })
+    if (count > MAX_WARN_PER_FILE) logger.warn(`数据文件「${file}」另有 ${count - MAX_WARN_PER_FILE} 条问题未列出`)
+
+    ;(data as any)[key] = cur
+  }
 }
 
 // ---------- 通用查表工具 ----------

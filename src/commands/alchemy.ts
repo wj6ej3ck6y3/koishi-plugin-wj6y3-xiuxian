@@ -1,7 +1,7 @@
 import { Context } from 'koishi'
 import { data } from '../data'
 import { TABLE } from '../models'
-import { requirePlayer, addItem, removeItem, getOrCreateBuff, sendSegments } from '../utils'
+import { requirePlayer, addItem, removeItem, getOrCreateBuff, sendSegments, realmSuffix } from '../utils'
 
 /** 「炼丹」列表每段发送的丹方条数 */
 const RECIPES_PER_SEGMENT = 15
@@ -114,7 +114,9 @@ export function registerAlchemyCommands(ctx: Context) {
       const lines = list.map(r => {
         const mn = (data.herbs as any)[r.mainId]?.name ?? r.mainId
         const an = (data.herbs as any)[r.auxId]?.name ?? r.auxId
-        return `${r.index}. ${r.name}（主药：${mn}×${r.mainNeed} / 辅药：${an}×${r.auxNeed}）`
+        const pill = data.craftPills[r.pillId]
+        const tagStr = pill?.tag ? `【${pill.tag}】` : ''
+        return `${r.index}. ${tagStr}${r.name}${realmSuffix(pill)}（主药：${mn}×${r.mainNeed} / 辅药：${an}×${r.auxNeed}）`
       })
       // 每 15 条一段，避免超出平台单条消息长度限制
       const total = Math.ceil(lines.length / RECIPES_PER_SEGMENT)

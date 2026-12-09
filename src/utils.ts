@@ -16,9 +16,9 @@ export { getShenTong, weightedPick }
 /** 渡厄丹物品 ID（渡厄丹的唯一判定依据） */
 export const DUE_PILL_ID = 1999
 
-/** 攻击丹：每种整局限服 5 次（飞升 / 重入仙途时重置） */
+/** 攻击丹：每种整局限服 6 次（飞升 / 重入仙途时重置） */
 export const ATK_PILL_TAG = '攻击丹'
-export const ATK_PILL_USE_LIMIT = 5
+export const ATK_PILL_USE_LIMIT = 6
 
 // ======================= 通用小工具 =======================
 
@@ -536,7 +536,7 @@ export async function removeItem(
 
 // ======================= 整局限次丹药（攻击丹） =======================
 
-/** 该丹药的整局限服次数：目前仅攻击丹（每种 5 次），其余丹药返回 undefined（不限次数） */
+/** 该丹药的整局限服次数：目前仅攻击丹（每种 6 次），其余丹药返回 undefined（不限次数） */
 export function getPillUseLimit(meta: { tag?: string } | undefined): number | undefined {
   return meta?.tag === ATK_PILL_TAG ? ATK_PILL_USE_LIMIT : undefined
 }
@@ -1234,15 +1234,19 @@ export function formatModifiers(mods: readonly Modifier[] | undefined, digits = 
 
 // ======================= 宗门职位 =======================
 
-/** 宗门职位名（下标 = 职位值，0 = 散修），由 data/宗門職位.json 生成 */
-export const POSITION_NAMES: readonly string[] = (() => {
-  const names: string[] = ['散修']
-  for (const [name, v] of Object.entries(data.sectPositions)) names[v.position] = name
-  return names
-})()
+/** 宗门职位名（下标 = 职位值，0 = 散修），由 data 的宗門職位.json 生成；数据载入后首次使用时才计算 */
+let positionNamesCache: string[] | null = null
+export function getPositionNames(): readonly string[] {
+  if (!positionNamesCache) {
+    const names: string[] = ['散修']
+    for (const [name, v] of Object.entries(data.sectPositions)) names[v.position] = name
+    positionNamesCache = names
+  }
+  return positionNamesCache
+}
 
 export function getPositionName(pos: number): string {
-  return POSITION_NAMES[pos] || '未知错误'
+  return getPositionNames()[pos] || '未知错误'
 }
 
 // ======================= 自增 ID =======================
@@ -1255,6 +1259,14 @@ export async function getNextId<K extends keyof Tables>(
   const rows = await ctx.database.get(table, {}, { sort: { [idField]: 'desc' } as any, limit: 1 })
   const maxId = (rows[0] as any)?.[idField]
   return (maxId !== undefined && maxId >= 1) ? Number(maxId) + 1 : 1
+}
+
+// ======================= 最低使用境界 =======================
+
+/** 列表中接在物品名后的「(最低使用境界名)」；无境界限制返回空字串 */
+export function realmSuffix(meta: { realm?: number | string } | undefined): string {
+  const realmId = Number(meta?.realm) || 0
+  return realmId > 0 ? `(${data.levels[String(realmId)]?.name ?? `境界${realmId}`})` : ''
 }
 
 // ======================= 品阶反查 =======================

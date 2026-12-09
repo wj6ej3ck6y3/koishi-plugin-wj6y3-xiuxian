@@ -1,6 +1,6 @@
 import { Context } from 'koishi'
 import { Config } from './config'
-import { data } from './data'
+import { data, initData } from './data'
 import { defineModels, TABLE } from './models'
 import { registerBaseCommands } from './commands/base'
 import { registerCultivateCommands } from './commands/cultivate'
@@ -67,6 +67,7 @@ const XIUXIAN_GAME_COMMANDS = new Set([
 
 export function apply(ctx: Context, config: Config) {
   const logger = ctx.logger('xiuxian')
+  initData(ctx.baseDir, logger)
   defineModels(ctx)
 
   registerBaseCommands(ctx, config)
