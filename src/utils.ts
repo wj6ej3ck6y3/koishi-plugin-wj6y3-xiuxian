@@ -1347,6 +1347,23 @@ export function estimatePrice(goodsId: number | string): number {
   return Math.max(100, Math.floor(BASE_PRICE / safeWeight))
 }
 
+/** 坊市自动上架条目缺省值：权重取物品清单（无则 50，同估价），价格按现行估价 */
+export function shopPoolDefaults(id: number | string): { weight: number; price: number } {
+  const weight = Number((ALL_ITEM_TABLES()[String(id)] as any)?.weight)
+  return {
+    weight: weight >= 1 ? Math.floor(weight) : 50,
+    price: Math.max(1, Math.floor(estimatePrice(id))),
+  }
+}
+
+/** 补齐清单条目：缺失或无效（< 1）的字段用缺省值 */
+export function resolveShopEntry(id: number | string, entry: { weight?: number; price?: number }): { weight: number; price: number } {
+  const def = shopPoolDefaults(id)
+  const weight = Math.floor(Number(entry.weight))
+  const price = Math.floor(Number(entry.price))
+  return { weight: weight >= 1 ? weight : def.weight, price: price >= 1 ? price : def.price }
+}
+
 /** 读取写入结果的影响行数；驱动未提供时返回 -1（调用方按「未知 = 成功」处理） */
 export function getAffectedRows(res: any): number {
   if (!res || typeof res !== 'object') return -1

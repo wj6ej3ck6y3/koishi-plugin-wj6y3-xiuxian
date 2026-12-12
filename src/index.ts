@@ -1,6 +1,6 @@
 import { Context } from 'koishi'
 import { Config } from './config'
-import { data, initData } from './data'
+import { data, initData, parseShopPool, weightedPick } from './data'
 import { defineModels, TABLE } from './models'
 import { registerBaseCommands } from './commands/base'
 import { registerCultivateCommands } from './commands/cultivate'
@@ -18,7 +18,7 @@ import { registerGambleCommands, cleanupGambleCds, clearGambleState } from './co
 import { registerLongtermCommands } from './commands/longterm'
 import { registerAdminCommands } from './commands/admin'
 import {
-  getPlayer, resetDaily, getItemNameById, getNextId, addItem, estimatePrice, getSessionUid,
+  getPlayer, resetDaily, getItemNameById, getNextId, addItem, resolveShopEntry, getSessionUid,
   claimByRemove, cleanupBattleRecords, clearBattleRecords,
   migrateLegacyPillCounts, normalizeFlooredFields,
   formatCompact, acquireUserLock,
@@ -267,10 +267,11 @@ async function runHourlyShopJob(ctx: Context, config: Config) {
   const remain = await ctx.database.get(TABLE.shop, {})
   if (remain.length >= config.shopMinItems) return
 
-  const pool: number[] = Array.isArray(data.shopAutoPool?.pool) ? data.shopAutoPool.pool : []
-  if (pool.length === 0) return
-  const goodsId = pool[Math.floor(Math.random() * pool.length)]
-  const price = Math.max(1, Math.floor(estimatePrice(goodsId)))
+  const pool = Object.entries(parseShopPool(data.shopAutoPool))
+    .map(([id, entry]) => ({ goodsId: Number(id), ...resolveShopEntry(id, entry) }))
+  const picked = weightedPick(pool, x => x.weight)
+  if (!picked) return
+  const { goodsId, price } = picked
 
   const id = await getNextId(ctx, TABLE.shop, 'id')
   await ctx.database.create(TABLE.shop, {

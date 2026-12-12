@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'fs'
+import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'fs'
 import { resolve } from 'path'
 import type {
   RootData, LevelData, GongfaEntry, ShenTongEntry, FuXiuEntry,
@@ -94,6 +94,75 @@ function compareFields(def: any, cur: any, path: string[], report: (path: string
 
 const MAX_WARN_PER_FILE = 30
 
+// ---------- 坊市自动上架清单 ----------
+
+/** 清单条目（以物品 ID 为键）；缺省的字段由使用方按物品清单补齐 */
+export interface ShopPoolEntry { weight?: number; price?: number }
+export type ShopPool = Record<string, ShopPoolEntry>
+
+/** 解析清单：兼容旧版阵列格式（[ID, …]） */
+export function parseShopPool(raw: any): ShopPool {
+  const pool: ShopPool = {}
+  if (Array.isArray(raw?.pool)) {
+    for (const id of raw.pool) pool[String(id)] = {}
+  } else if (isPlainObject(raw?.pool)) {
+    for (const [id, v] of Object.entries(raw.pool)) pool[id] = isPlainObject(v) ? { ...v } : {}
+  }
+  return pool
+}
+
+/** 清单专用检查：条目可自由增删，只检查现有条目是否带 weight / price */
+function checkShopPool(cur: any, report: (path: string[], reason: string) => void) {
+  if (!isPlainObject(cur) || cur.pool === undefined) { report(['pool'], '条目缺失'); return }
+  if (Array.isArray(cur.pool)) {
+    report(['pool'], '旧版阵列格式（仍可使用，下次用指令增删时自动转换）')
+    return
+  }
+  if (!isPlainObject(cur.pool)) { report(['pool'], `类型应为对象，实际为 ${typeOf(cur.pool)}`); return }
+  for (const [id, v] of Object.entries(cur.pool)) {
+    for (const key of ['weight', 'price']) {
+      if (!isPlainObject(v) || v[key] === undefined) report([id, key], '栏位缺失')
+      else if (typeof v[key] !== 'number') report([id, key], `类型应为 number，实际为 ${typeOf(v[key])}`)
+    }
+  }
+}
+
+/** 实际数据目录；initData 时记录 */
+let dataDir = ''
+
+function shopPoolPath(): string {
+  return resolve(dataDir, DATA_FILES.shopAutoPool)
+}
+
+/** 从磁盘读取清单（保留手动修改） */
+export function readShopPool(): ShopPool {
+  return parseShopPool(readJson(shopPoolPath(), `修仙数据文件「${DATA_FILES.shopAutoPool}」`))
+}
+
+/**
+ * 修改清单并写回磁盘：重读 → mutate → 先写暂存档再改名覆盖 → 更新内存。
+ * 全程同步，不会与其他指令交错；旧版阵列条目用 fillLegacy 补齐字段。
+ * 文件不是合法 JSON 时抛错，不写入。
+ */
+export function updateShopPool(mutate: (pool: ShopPool) => void, fillLegacy: (id: string) => ShopPoolEntry) {
+  const path = shopPoolPath()
+  const raw = readJson(path, `修仙数据文件「${DATA_FILES.shopAutoPool}」`)
+  const pool = parseShopPool(raw)
+  if (Array.isArray(raw?.pool)) {
+    for (const id of Object.keys(pool)) pool[id] = fillLegacy(id)
+  }
+  mutate(pool)
+
+  const lines = Object.entries(pool).map(([id, v]) => `    ${JSON.stringify(id)}: ${JSON.stringify(v)}`)
+  const rest = Object.entries(raw ?? {}).filter(([k]) => k !== 'pool')
+    .map(([k, v]) => `  ${JSON.stringify(k)}: ${JSON.stringify(v)},\n`).join('')
+  const body = lines.length ? `{\n${lines.join(',\n')}\n  }` : '{}'
+  const tmp = `${path}.tmp`
+  writeFileSync(tmp, `{\n${rest}  "pool": ${body}\n}\n`, 'utf-8')
+  renameSync(tmp, path)
+  data.shopAutoPool = { ...raw, pool }
+}
+
 /**
  * 载入游戏数据：实际数据位于 <baseDir>/data/wj6y3-xiuxian/。
  * 缺失的文件从包内 defaults 复制（只重建缺失的）；已存在的文件不改动，仅对照预设检查栏位并打印警告。
@@ -101,6 +170,7 @@ const MAX_WARN_PER_FILE = 30
 export function initData(baseDir: string, logger: { info(...a: any[]): void; warn(...a: any[]): void }) {
   const dir = resolve(baseDir, 'data', DATA_SUBDIR)
   mkdirSync(dir, { recursive: true })
+  dataDir = dir
 
   for (const [key, file] of Object.entries(DATA_FILES)) {
     const path = resolve(dir, file)
@@ -113,13 +183,15 @@ export function initData(baseDir: string, logger: { info(...a: any[]): void; war
 
     const def = readJson(defPath, `包内预设文件「${file}」`)
     let count = 0
-    compareFields(def, cur, [], (p, reason) => {
+    const report = (p: string[], reason: string) => {
       count++
       if (count > MAX_WARN_PER_FILE) return
       const entry = p[0] ?? '(根)'
       const field = p.length > 1 ? `，栏位「${p.slice(1).join('.')}」` : ''
       logger.warn(`数据文件「${file}」条目「${entry}」${field}：${reason}`)
-    })
+    }
+    if (key === 'shopAutoPool') checkShopPool(cur, report)
+    else compareFields(def, cur, [], report)
     if (count > MAX_WARN_PER_FILE) logger.warn(`数据文件「${file}」另有 ${count - MAX_WARN_PER_FILE} 条问题未列出`)
 
     ;(data as any)[key] = cur

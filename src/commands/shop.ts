@@ -4,8 +4,9 @@ import {
   requirePlayer, addStone, costStone, getStone, getPlayer, addItem, removeItem,
   getItemNameById, getNextId, getQualityLabel, ALL_ITEM_TABLES, estimatePrice, findItemInBackpack,
   getOrCreateBuff, getEquippedIds, claimByRemove,
-  formatCompact,
+  formatCompact, shopPoolDefaults, resolveShopEntry,
 } from '../utils'
+import { readShopPool, updateShopPool } from '../data'
 import { findItemByName } from './backpack'
 
 /** 价格参数：舍去小数后须 ≥ 1，否则返回 null */
@@ -130,6 +131,57 @@ export function registerShopCommands(ctx: Context) {
         goodsNum: 1, createTime: new Date(),
       })
       return `✅ 系统已上架「${name}」，价格 ${formatCompact(finalPrice)} 灵石`
+    })
+
+  // ===== 自动上架清单管理 =====
+  ctx.command('自动坊市上架新增 <name:string> [weight:number] [price:number]', '加入自动上架清单；权重、价格省略时取默认值', { authority: 4 })
+    .action(async ({ session }, name, weight, price) => {
+      if (!session) return
+      if (!name) return '格式：自动坊市上架新增 [物品名称] [权重] [价格]'
+      const found = findItemByName(name)
+      if (!found) return '物品不存在'
+      const [id] = found
+
+      const def = shopPoolDefaults(id)
+      const finalWeight = weight === undefined ? def.weight : parsePrice(weight)
+      if (finalWeight === null) return '权重无效（最低 1，小数部分会被舍去）'
+      const finalPrice = price === undefined ? def.price : parsePrice(price)
+      if (finalPrice === null) return '价格无效（最低 1 灵石，小数部分会被舍去）'
+
+      try {
+        const current = readShopPool()[id]
+        if (current) {
+          const old = resolveShopEntry(id, current)
+          await session.send(
+            `「${name}」已在自动上架清单中：\n物品ID：${id}｜权重：${old.weight}｜价格：${formatCompact(old.price)} 灵石\n` +
+            `将改为 权重：${finalWeight}｜价格：${formatCompact(finalPrice)} 灵石\n是否覆盖？30 秒内回复 是/Y`,
+          )
+          const answer = (await session.prompt(30000))?.trim()
+          if (!answer || !['是', 'Y', 'y'].includes(answer)) return '已取消，清单未改动'
+        }
+        updateShopPool(pool => { pool[id] = { weight: finalWeight, price: finalPrice } }, shopPoolDefaults)
+      } catch (e: any) {
+        ctx.logger('xiuxian').warn(e?.message ?? e)
+        return '❌ 自动上架清单读写失败，详见日志'
+      }
+      return `✅ 已写入自动上架清单：「${name}」（ID ${id}）权重 ${finalWeight}，价格 ${formatCompact(finalPrice)} 灵石`
+    })
+
+  ctx.command('自动坊市上架删除 <name:string>', '从自动上架清单移除', { authority: 4 })
+    .action(async (_, name) => {
+      if (!name) return '格式：自动坊市上架删除 [物品名称]'
+      const found = findItemByName(name)
+      if (!found) return '物品不存在'
+      const [id] = found
+
+      try {
+        if (!readShopPool()[id]) return `「${name}」不在自动上架清单中`
+        updateShopPool(pool => { delete pool[id] }, shopPoolDefaults)
+      } catch (e: any) {
+        ctx.logger('xiuxian').warn(e?.message ?? e)
+        return '❌ 自动上架清单读写失败，详见日志'
+      }
+      return `✅ 已从自动上架清单移除「${name}」（ID ${id}），已挂在坊市的商品不受影响`
     })
 
   // ===== 系统回收（玩家将背包物品按半价卖给系统） =====
